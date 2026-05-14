@@ -1,0 +1,133 @@
+# Benchmark questions for iic-graphrag retrieval evaluation.
+# 20 questions across 3 categories:
+#   lookup       (7) — single-entity fact retrieval; vector should win
+#   relationship (7) — graph traversal; graph retriever should win
+#   filtering    (6) — aggregation / comparison; hybrid tends to win
+#
+# expected_retriever: vector | graph | hybrid
+# Run: python -m eval.run_eval
+
+questions:
+
+  # ── LOOKUP ──────────────────────────────────────────────────────────────────
+  - id: L01
+    category: lookup
+    question: "What is the purpose of the IIC RAG system?"
+    expected_retriever: vector
+    notes: "Broad semantic summary — vector wins on dense passage retrieval."
+
+  - id: L02
+    category: lookup
+    question: "How does the vector retriever embed documents?"
+    expected_retriever: vector
+    notes: "Specific mechanism described in prose; no graph edges needed."
+
+  - id: L03
+    category: lookup
+    question: "What embedding model is used for the vector index?"
+    expected_retriever: vector
+    notes: "Single config fact; likely in a README or config doc."
+
+  - id: L04
+    category: lookup
+    question: "What is Neo4j used for in this project?"
+    expected_retriever: vector
+    notes: "Conceptual explanation; appears in multiple doc chunks."
+
+  - id: L05
+    category: lookup
+    question: "What does LLMGraphTransformer do during ingestion?"
+    expected_retriever: vector
+    notes: "Class description — dense explanation in ingestion docs."
+
+  - id: L06
+    category: lookup
+    question: "What is the role of the router node in the LangGraph agent?"
+    expected_retriever: vector
+    notes: "Architecture prose; no specific relationship traversal needed."
+
+  - id: L07
+    category: lookup
+    question: "What chunking strategy is used before building the vector index?"
+    expected_retriever: vector
+    notes: "Implementation detail; described in ingestion docs."
+
+  # ── RELATIONSHIP ─────────────────────────────────────────────────────────────
+  - id: R01
+    category: relationship
+    question: "Which papers cite the Transformer architecture paper?"
+    expected_retriever: graph
+    notes: "CITES edge traversal from a known Paper node."
+
+  - id: R02
+    category: relationship
+    question: "Which methods are used by papers that evaluate on the WMT-14 dataset?"
+    expected_retriever: graph
+    notes: "Two-hop: Paper -EVALUATES_ON-> Dataset, Paper -USES_METHOD-> Method."
+
+  - id: R03
+    category: relationship
+    question: "Who authored papers that mention self-attention as a concept?"
+    expected_retriever: graph
+    notes: "Two-hop: Paper -MENTIONS_CONCEPT-> Concept, Paper -AUTHORED_BY-> Author."
+
+  - id: R04
+    category: relationship
+    question: "What modules does torch.nn.Transformer import?"
+    expected_retriever: graph
+    notes: "IMPORTS edge from a specific Module node."
+
+  - id: R05
+    category: relationship
+    question: "Which datasets are used to evaluate models that use the attention mechanism?"
+    expected_retriever: graph
+    notes: "Two-hop via USES_METHOD and EVALUATES_ON."
+
+  - id: R06
+    category: relationship
+    question: "Which concepts are mentioned by papers authored by Vaswani?"
+    expected_retriever: graph
+    notes: "AUTHORED_BY → Paper → MENTIONS_CONCEPT traversal."
+
+  - id: R07
+    category: relationship
+    question: "List all papers that both cite another paper and use a method from that cited paper."
+    expected_retriever: graph
+    notes: "Complex multi-hop requiring CITES + USES_METHOD correlation."
+
+  # ── FILTERING ────────────────────────────────────────────────────────────────
+  - id: F01
+    category: filtering
+    question: "How many papers in the graph evaluate on more than one dataset?"
+    expected_retriever: graph
+    notes: "Aggregation over EVALUATES_ON edges."
+
+  - id: F02
+    category: filtering
+    question: "Which author has the most papers in the knowledge graph?"
+    expected_retriever: graph
+    notes: "COUNT aggregation on AUTHORED_BY."
+
+  - id: F03
+    category: filtering
+    question: "What are the most frequently mentioned concepts across all papers?"
+    expected_retriever: graph
+    notes: "Degree-based ranking on MENTIONS_CONCEPT."
+
+  - id: F04
+    category: filtering
+    question: "Which methods appear in papers published after 2020?"
+    expected_retriever: hybrid
+    notes: "Needs date filtering (vector finds year) + graph for method links."
+
+  - id: F05
+    category: filtering
+    question: "Compare the datasets used by encoder-only vs decoder-only architectures."
+    expected_retriever: hybrid
+    notes: "Semantic classification of architecture type + graph traversal for datasets."
+
+  - id: F06
+    category: filtering
+    question: "Which papers discuss both self-attention and positional encoding?"
+    expected_retriever: hybrid
+    notes: "Multi-concept filter: graph for MENTIONS_CONCEPT, vector for co-occurrence."
