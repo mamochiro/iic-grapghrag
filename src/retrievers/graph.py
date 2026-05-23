@@ -3,40 +3,52 @@ from __future__ import annotations
 import logging
 
 from langchain_neo4j import GraphCypherQAChain, Neo4jGraph
-from langchain_nvidia_ai_endpoints import ChatNVIDIA
+from langchain_groq import ChatGroq
 
 from src.config import Config
 from src.prompts import CYPHER_GENERATION_PROMPT
-from src.schema import NODE_LABELS, RELATIONSHIP_TYPES
 
 logger = logging.getLogger(__name__)
 
+# Write operations that should never appear in a retrieval query
+_WRITE_KEYWORDS = frozenset({"DELETE", "DETACH", "DROP", "CREATE", "SET", "REMOVE", "MERGE"})
+
+
+class _SafeNeo4jGraph(Neo4jGraph):
+    """Neo4jGraph that blocks write operations in retrieval queries."""
+
+    def query(self, query: str, params: dict | None = None) -> list[dict]:
+        upper = query.upper()
+        for kw in _WRITE_KEYWORDS:
+            if kw in upper:
+                logger.error("Blocked dangerous Cypher (%s): %.200s", kw, query)
+                return []
+        return super().query(query, params)
+
 
 class GraphRetriever:
-    """Generates and executes Cypher queries against Neo4j using NVIDIA NIM."""
+    """Generates and executes read-only Cypher queries against Neo4j."""
 
     def __init__(self, config: Config) -> None:
-        self._graph = Neo4jGraph(
+        self._graph = _SafeNeo4jGraph(
             url=config.neo4j_uri,
             username=config.neo4j_username,
             password=config.neo4j_password,
         )
         self._graph.refresh_schema()
 
-        llm = ChatNVIDIA(
-            model=config.nvidia_chat_model,
-            api_key=config.nvidia_api_key,
+        llm = ChatGroq(
+            model=config.groq_chat_model,
+            groq_api_key=config.groq_api_key,
             max_tokens=1024,
         )
         self._chain = GraphCypherQAChain.from_llm(
             llm=llm,
             graph=self._graph,
-            verbose=True,
+            verbose=False,
             allow_dangerous_requests=True,
             cypher_prompt=CYPHER_GENERATION_PROMPT,
         )
-        self._node_labels = NODE_LABELS
-        self._rel_types = RELATIONSHIP_TYPES
 
     def retrieve(self, query: str) -> list[str]:
         try:

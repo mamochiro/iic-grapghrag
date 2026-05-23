@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 
 import httpx
@@ -26,8 +27,13 @@ class AgentMemoryClient:
                     headers=self._headers,
                 )
                 r.raise_for_status()
-                hits = r.json().get("results", [])
-                return [h.get("content", "") for h in hits]
+                try:
+                    body = r.json()
+                except json.JSONDecodeError:
+                    logger.warning("agentmemory returned non-JSON: %.200s", r.text)
+                    return []
+                hits = body.get("results", [])
+                return [h.get("content", "") for h in hits if h.get("content")]
         except Exception as exc:
             logger.warning("agentmemory recall failed: %s", exc)
             return []

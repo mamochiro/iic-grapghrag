@@ -18,7 +18,8 @@ def mock_config() -> Config:
     cfg.neo4j_password = "password"
     cfg.nvidia_api_key = "test-key"
     cfg.nvidia_embedding_model = "nvidia/nv-embedqa-e5-v5"
-    cfg.nvidia_chat_model = "meta/llama-3.3-70b-instruct"
+    cfg.groq_api_key = "test-groq-key"
+    cfg.groq_chat_model = "llama-3.3-70b-versatile"
     return cfg
 
 
@@ -67,7 +68,7 @@ def test_vector_retriever_returns_empty_on_exception(vector_retriever):
 @pytest.fixture
 def graph_retriever(mock_config):
     with patch("src.retrievers.graph.Neo4jGraph") as mock_graph_cls, \
-         patch("src.retrievers.graph.ChatNVIDIA"), \
+         patch("src.retrievers.graph.ChatGroq"), \
          patch("src.retrievers.graph.GraphCypherQAChain") as mock_chain_cls:
         mock_graph_cls.return_value = MagicMock()
         mock_chain_cls.from_llm.return_value = MagicMock()

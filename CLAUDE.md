@@ -1,22 +1,29 @@
 # IIC-GraphRAG
 
-Hybrid GraphRAG for technical docs. Combines vector search (iic-rag) with Neo4j knowledge graph, routed by a LangGraph agent. **Read iic-rag data; never write to it.**
+Hybrid GraphRAG for technical docs. Combines vector search with Neo4j knowledge graph via a cascade retrieval strategy, orchestrated by a LangGraph agent. **Read iic-rag data; never write to it.**
 
 ## Architecture
 
 ```
-user question → Router node (classify intent)
+user question → recall_node (agentmemory)
                     │
-       ┌────────────┼────────────┐
-       ↓            ↓            ↓
-  vector retriever  graph retriever  both → merge
-  (iic-rag reuse)  (Cypher QA)
-       └────────────┼────────────┘
                     ↓
-             Synthesizer node (cite sources)
-                    ↓
-                  Answer
+              vector_node
+                    │
+         ┌──────────┴──────────┐
+    results?                no results
+         │                       │
+         ↓                       ↓
+   synthesize_node          graph_node
+                                 │
+                                 ↓
+                           synthesize_node
+                                 │
+                                 ↓
+                            store_node → END
 ```
+
+**Cascade strategy:** vector runs first (fast). If it returns nothing, graph retrieval (Cypher QA) runs as fallback. No LLM router — zero extra token spend on routing.
 
 ## Tech Stack
 
@@ -26,7 +33,8 @@ user question → Router node (classify intent)
 | Graph framework | langchain-neo4j |
 | Entity extraction | langchain-experimental LLMGraphTransformer |
 | Agent runtime | LangGraph |
-| LLM | Claude Opus (extraction) / Sonnet (routing, synthesis) |
+| Embeddings | NVIDIA NIM (`nvidia/nv-embedqa-e5-v5`) |
+| LLM (synthesis) | Groq `llama-3.3-70b-versatile` |
 | Tracing | LangSmith |
 | UI | Streamlit |
 

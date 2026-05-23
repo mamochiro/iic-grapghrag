@@ -23,8 +23,14 @@ openpyxl>=3.1
 atlassian-python-api>=3.41
 python-gitlab>=4.0
 
-# NVIDIA NIM (embeddings + chat, OpenAI-compatible)
+# NVIDIA NIM (embeddings only)
 langchain-nvidia-ai-endpoints>=0.3
+
+# Cross-encoder re-ranker (local, free — ms-marco-MiniLM-L-6-v2)
+sentence-transformers>=3.0
+
+# Groq (chat: routing, extraction, synthesis — free tier)
+langchain-groq>=0.2
 
 # Memory sidecar
 httpx>=0.27

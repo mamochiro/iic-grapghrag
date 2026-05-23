@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import logging
 
-from langchain_neo4j import Neo4jVector
-from langchain_nvidia_ai_endpoints import NVIDIAEmbeddings
+from langchain_neo4j import Neo4jVector  # stores and queries the vector index inside Neo4j — no separate vector DB (Pinecone, Qdrant) needed
+from langchain_nvidia_ai_endpoints import NVIDIAEmbeddings  # nv-embedqa-e5-v5 is tuned for retrieval QA; outperforms general-purpose embedding models on passage ranking
 
 from src.config import Config
 
@@ -32,7 +32,7 @@ class VectorRetriever:
     def retrieve(self, query: str, top_k: int = 5) -> list[str]:
         try:
             docs = self._store.similarity_search(query, k=top_k)
-            results = [f"[{d.metadata.get('source_doc', '')}]\n{d.page_content}" for d in docs]
+            results = [f"[{d.metadata.get('source_doc', 'unknown')}]\n{d.page_content}" for d in docs]
             logger.info("VectorRetriever: %d results for %r", len(results), query)
             return results
         except Exception as exc:

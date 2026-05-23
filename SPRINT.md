@@ -11,7 +11,7 @@
 - [x] `.gitignore` — ignore `.env`, `eval/results/`, `data/`, `.venv/`, `__pycache__/`
 - [x] `requirements.txt` — pin all deps (incl. httpx for agentmemory REST)
 - [x] `pyproject.toml` — optional uv config
-- [ ] `README.md` — quick-start for teammates
+- [x] `README.md` — quick-start for teammates
 - [ ] Commit: `"scaffold"`
 
 ---
@@ -55,18 +55,20 @@
 ---
 
 ### Phase 5: LangGraph Agent
-- [x] `src/prompts.py` — router, synthesizer (with `{memory_section}`), and Cypher generation prompts
+- [x] `src/prompts.py` — synthesizer (with `{memory_section}`) + Cypher generation prompts + `NO_DATA_ANSWER` constant
 - [x] `src/agent.py` — `StateGraph`:
-  - `RouterState` Pydantic model (`question`, `memory_context`, `route`, `vector_results`, `graph_results`, `answer`)
+  - `RouterState` Pydantic model (`question`, `memory_context`, `route`, `vector_results`, `graph_results`, `answer`, `retriever_path`)
   - `recall_node` — search agentmemory for relevant past Q&A (runs before routing)
-  - `route_node` — LLM call → `RouteEnum` (vector / graph / hybrid)
-  - `vector_node`, `graph_node`, `hybrid_node` — call retrievers
+  - `router_node` — keyword-based (`detect_route`), zero LLM calls, zero token cost
+  - `vector_node`, `graph_ret`, `hybrid_node` (concurrent via `asyncio.gather`) — call retrievers
   - `synthesize_node` — final answer with inline citations + memory context
-  - `store_node` — persist Q+route+A to agentmemory (runs after synthesis)
-  - Conditional edges on `route`
-- [x] `tests/test_agent.py` — mock AgentMemoryClient + LLM, verify routing + memory nodes
-- [ ] LangSmith tracing via env vars (no code changes needed)
-- [ ] Wire real VectorRetriever + GraphRetriever into agent nodes (phase 4 prerequisite)
+  - `no_data_node` — fixed response when both retrievers return nothing (no LLM call)
+  - `store_node` — persist Q+path+A to agentmemory (runs after synthesis)
+  - `RetrieverPath` enum (`vector | graph | hybrid | no_data`) — set from actual results, not route hint
+  - Cascade safety net: vector → graph_ret if vector returns nothing
+- [x] `tests/test_agent.py` — 20 unit tests: routing, cascade edges, memory nodes, no_data path (all mocked)
+- [x] LangSmith tracing via env vars (no code changes needed)
+- [x] Wire real VectorRetriever + GraphRetriever into agent nodes
 - [ ] Re-run `eval/run_eval.py` through full agent; compare vs phase 4 single-retriever
 - [ ] Commit: `"phase 5: agent"`
 
@@ -74,12 +76,29 @@
 
 ### Phase 6: Team UI
 - [x] `src/ui.py` — Streamlit app:
-  - Question input
-  - Answer area with inline source markers
-  - Expandable "Trace" section (route, retriever outputs)
-  - Recent questions sidebar (session state)
+  - Question input + answer area with inline source markers
+  - Route badge (🔵 vector / 🟢 graph / 🟣 hybrid / ⚪ no data)
+  - Expandable "Trace" section (memory context, vector results, graph results)
+  - Recent questions sidebar (session state, last 20)
+  - File upload panel (PDF, DOCX, TXT, MD) with vector-only checkbox
+  - Obsidian vault ingestion panel
+  - Graph data explorer (node counts, rel counts, top-connected nodes via APOC)
 - [x] `docker-compose.yml` — add `app` service (`depends_on: neo4j`, healthcheck)
 - [x] `Dockerfile` — Python 3.12-slim, streamlit entrypoint
 - [x] Basic auth via `UI_PASSWORD` env var (empty = no auth)
-- [ ] `README.md` — team onboarding section (clone → `.env` → `docker compose up`)
+- [x] `README.md` — team onboarding section (clone → `.env` → `docker compose up`)
 - [ ] Commit: `"phase 6: ui + deploy"`
+
+---
+
+### Post-sprint fixes (applied)
+- [x] Keyword router implemented (`_GRAPH_KEYWORDS` + `_HYBRID_KEYWORDS` sets)
+- [x] `hybrid_node` runs both retrievers concurrently (`asyncio.gather`)
+- [x] `" top "` keyword fixed (was `"top "`, matched "topology")
+- [x] `MAX_CODE_FILES = 200` guard in `_load_gitlab_code_files`
+- [x] `GITLAB_CODE_PATHS` default changed to `""` (opt-in, not opt-out)
+- [x] `NO_DATA_ANSWER` moved to `prompts.py` as single source of truth
+- [x] `VectorChunk` label forbidden in Cypher generation prompt
+- [x] `SYNTHESIZER_PROMPT` instructed to never guess counts
+- [x] Groq replaces NVIDIA NIM for all chat/extraction calls (rate limit + cost)
+- [ ] Graph extraction: run `python -m src.ingest --force` after Groq rate limit resets to extract entity nodes from ingested Confluence pages
